@@ -185,10 +185,11 @@ export function prompt({ title, value = '', placeholder = '', multiline = false,
     f.select && f.select();
   });
 }
+// The focus is on Cancel, so Enter alone does nothing that can't be undone.
 export function confirm({ title, text = '', ok = T('OK'), danger = false } = {}) {
   return new Promise(resolve => {
     let v = false;
-    const b = h('button.btn.' + (danger ? 'danger' : 'primary'), { autofocus: true, onclick: () => { v = true; m.close(); } }, ok, host.keyHint('y'));
+    const b = h('button.btn.' + (danger ? 'danger' : 'primary'), { onclick: () => { v = true; m.close(); } }, ok, host.keyHint('y'));
     const m = modal(h('div', h('p', text), h('div.row.end', h('button.btn', { onclick: () => m.close() }, T('Cancel'), host.keyHint('n')), b)), { title, onClose: () => resolve(v) });
     m.scope.bind('y', () => { v = true; m.close(); }, '', { hidden: true });
     m.scope.bind('n', () => m.close(), '', { hidden: true });

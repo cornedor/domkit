@@ -67,7 +67,8 @@
     },
     async 'the picker goes to an item far down, and stars'() {
       const many = Array.from({ length: 300 }, (_, i) => 'n' + i), stars = new Set();
-      let p = pick({ items: many, current: 'n250' }); same($('.pick-row.sel').textContent, 'n250', 'current'); press('ArrowDown'); press('Enter'); same(await p, 'n251', 'next');
+      const own = document.createElement('style'); own.textContent = ':focus-visible { outline: 2px solid red; }'; document.head.append(own);
+      let p = pick({ items: many, current: 'n250' }); same(getComputedStyle($('.pick-input')).outlineStyle, 'none', 'no outline'); own.remove(); same($('.pick-row.sel').textContent, 'n250', 'current'); press('ArrowDown'); press('Enter'); same(await p, 'n251', 'next');
       p = pick({ items: many }); for (let i = 0; i < 205; i++) press('ArrowDown'); press('Enter'); same(await p, 'n205', 'past the first rows');
       p = pick({ items: ['a', 'b'], star: { on: x => stars.has(x), toggle: async x => { stars.add(x); } } }); press('ArrowDown'); press('s', { ctrlKey: true, metaKey: false }); await wait(10); same([[...stars], document.querySelectorAll('.pick-star.on').length], [['b'], 1], 'starred'); press('Escape'); await p;
       p = pick({ items: many, multi: true }); const row = document.querySelectorAll('.pick-row')[50]; row.click(); same($('.pick-row.sel').textContent, 'n50', 'the cursor goes with a click'); press('Escape'); await p;
@@ -95,6 +96,7 @@
       let p = prompt({ title: 'Name', value: 'old' }); type('new'); $('.modal form').requestSubmit(); same(await p, 'new', 'prompt');
       p = prompt({ multiline: true }); type('y'); same(press('y'), false, 'letters are typed'); press('Escape'); same(await p, null, 'prompt cancelled');
       p = confirm({ title: 'Sure?' }); press('y'); same(await p, true, 'y');
+      for (const danger of [false, true]) { p = confirm({ title: 'Sure?', danger }); same(document.activeElement.textContent.startsWith('Cancel'), true, 'cancel has the focus'); document.activeElement.click(); same(await p, false, 'cancelled'); }
       p = confirm({ title: 'Sure?', danger: true }); press('n'); same(await p, false, 'n');
     },
     async 'a toast needs no element for it'() {
