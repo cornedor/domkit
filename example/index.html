@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>domkit</title>
+<script src="/ui/js/boot.js"></script>
+<link rel="stylesheet" href="/ui/css/themes.css">
+<link rel="stylesheet" href="/ui/css/widgets.css">
+<style>
+  * { box-sizing: border-box; }
+  html { font-size: var(--fs); }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font: 1rem/1.45 var(--font-ui); }
+  main { flex: 1; padding: 2rem; display: flex; flex-wrap: wrap; gap: .6rem; align-content: flex-start; }
+</style>
+<main id="main"></main>
+<script type="module">
+  import { h } from '/ui/js/dom.js';
+  import { icon } from '/ui/js/icons.js';
+  import { modal, pick, prompt, confirm, toast } from '/ui/js/ui.js';
+  import { ctxMenu } from '/ui/js/ctxmenu.js';
+  import { keyBar } from '/ui/js/keybar.js';
+  import { theme } from '/ui/js/theme.js';
+
+  theme.start();
+  const main = document.getElementById('main');
+  const button = (name, label, onclick) => main.append(h('button.btn', { onclick }, icon(name), label));
+  const pickTheme = async () => {
+    const was = theme.current;
+    const p = await pick({ title: 'Theme', items: theme.presets, label: p => p.name, detail: p => p.group, current: theme.presets.find(p => p.id === was), onMove: p => { document.documentElement.dataset.theme = p.id; } });
+    theme.set(p ? p.id : was);
+  };
+  button('star', 'Theme', pickTheme);
+  button('square-check', 'Pick several', async () => { const v = await pick({ title: 'Fruit', items: ['Apple', 'Pear', 'Grape'], multi: true }); toast(v ? v.join(', ') || 'None' : 'Cancelled'); });
+  button('file-text', 'Prompt', async () => { const v = await prompt({ title: 'Your name' }); if (v) toast('Hello ' + v, { kind: 'ok' }); });
+  button('lock', 'Confirm', async () => toast(await confirm({ title: 'Delete it?', text: 'It is gone for good.', ok: 'Delete', danger: true }) ? 'Deleted' : 'Kept'));
+  button('circle-alert', 'Dialog', () => modal(h('p', 'Anything goes in here.'), { title: 'Dialog' }));
+  addEventListener('contextmenu', e => { e.preventDefault(); ctxMenu([{ label: 'Theme…', run: pickTheme }, '-', { label: 'Density', sub: () => ['compact', 'normal', 'roomy'].map(d => ({ label: d, current: theme.density === d, run: () => theme.setDensity(d) })) }], e.clientX, e.clientY); });
+  addEventListener('keydown', e => { if (e.key === 't' && !document.querySelector('.overlay')) { e.preventDefault(); pickTheme(); } });
+  keyBar({ after: main, rows: () => [{ spec: 't', bar: 'theme', rank: 0, run: pickTheme }] });
+</script>

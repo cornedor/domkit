@@ -1,0 +1,72 @@
+/* What the modules draw. The colours and sizes are the variables of themes.css. */
+:root { --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; }
+[hidden] { display: none !important; }
+
+/* icons (icons.js): Lucide line icons at the text's size and colour */
+.ico { width: 1em; height: 1em; flex: none; vertical-align: -.125em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ico.fill { fill: currentColor; }
+
+/* controls */
+.btn { font: inherit; color: var(--fg); background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius); padding: .286rem .714rem; cursor: pointer; display: inline-flex; align-items: center; gap: .429rem; }
+.btn:hover { background: var(--bg-4); } .btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; } .btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { background: var(--err); color: #fff; border-color: transparent; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--fg-2); } .btn.ghost:hover { background: var(--bg-3); }
+.btn.link { background: none; border: 0; color: var(--accent); padding: 0 .286rem; }
+.btn[disabled] { opacity: .5; cursor: default; }
+.btn .btn-key { font-size: .786em; line-height: 1.2; padding: 0 .286rem; color: inherit; opacity: .75; } /* host.keyHint */
+.btn.primary .btn-key, .btn.danger .btn-key { background: rgb(0 0 0 / .2); border-color: transparent; opacity: 1; }
+.input, select.input, textarea.input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: .357rem .571rem; width: 100%; }
+.input:focus { border-color: var(--accent); outline: none; }
+kbd { font-size: .85em; background: var(--bg-3); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 .357rem; color: var(--fg-2); }
+.row { display: flex; gap: var(--pad); align-items: center; } .row.end { justify-content: flex-end; margin-top: var(--pad); }
+.spacer { flex: 1; }
+
+/* atoms */
+.chip { display: inline-block; font-size: .786rem; padding: 0 .429rem; border-radius: 10px; background: var(--bg-3); color: var(--fg-2); line-height: 1.286rem; white-space: nowrap; }
+
+/* overlays */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; z-index: 100; animation: fade .08s ease-out; }
+.modal { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); width: min(37.143rem, 94vw); max-height: 76vh; overflow: auto; padding: calc(var(--pad) * 1.5); }
+.modal.wide { width: min(62.857rem, 94vw); } .modal-title { font-weight: 600; margin-bottom: var(--pad); }
+.modal.pick-modal { padding: 0; width: min(44.286rem, 94vw); overflow: hidden; }
+.pick-title { padding: var(--pad) calc(var(--pad) * 1.5) 0; font-weight: 600; color: var(--fg-2); font-size: .857rem; text-transform: uppercase; letter-spacing: .05em; }
+.pick-input { width: 100%; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--fg); font: inherit; font-size: 1.1em; padding: calc(var(--pad) * 1.5); outline: none; }
+.pick-list { max-height: 50vh; overflow: auto; padding: .286rem; }
+.pick-row { display: flex; align-items: center; gap: var(--pad); padding: .429rem .714rem; border-radius: var(--radius); cursor: pointer; min-height: var(--row); }
+.pick-row.sel { background: var(--accent-bg); } .pick-detail { margin-left: auto; color: var(--fg-3); font-size: .857rem; } .pick-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-row .check { display: inline-flex; padding: .214rem; margin: -.214rem; border-radius: var(--radius); color: var(--fg-2); } .pick-row .check .ico { width: 1.286em; height: 1.286em; }
+.pick-row:has(.check) { position: relative; } .pick-row .check::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: calc(.714rem + 1.714em + var(--pad) / 2); }
+.pick-row .check:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.pick-star { margin-left: auto; background: none; border: 0; padding: 0 .286rem; color: var(--fg-3); cursor: pointer; display: inline-flex; } .pick-star:hover { color: var(--fg); } .pick-star.on { color: var(--accent); } .pick-detail + .pick-star { margin-left: 0; }
+.pick-empty { padding: 1rem; color: var(--fg-3); text-align: center; } .pick-foot { padding: .286rem .857rem; font-size: .857rem; color: var(--fg-3); border-top: 1px solid var(--border); }
+#toasts { position: fixed; bottom: 2.429rem; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: .429rem; z-index: 200; align-items: center; pointer-events: none; }
+.toast { pointer-events: auto; background: var(--fg); color: var(--bg); padding: .5rem 1rem; border-radius: 8px; box-shadow: var(--shadow); display: flex; gap: .714rem; align-items: center; animation: fade .12s ease-out; }
+.toast.err { background: var(--err); color: #fff; } .toast.ok { background: var(--ok); color: #fff; } .toast .btn.link { color: inherit; text-decoration: underline; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .overlay, .toast { animation: none; } }
+
+/* context menu at the pointer (ctxmenu.js) */
+.ctx { position: fixed; z-index: 1000; min-width: 13rem; max-width: 24rem; max-height: 70vh; overflow: auto; padding: .286rem 0; background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); font-size: .93em; outline: none; }
+.ctx-item { display: flex; align-items: center; gap: .429rem; padding: .357rem .714rem .357rem .429rem; cursor: default; user-select: none; }
+.ctx-item.sel { background: var(--accent-bg); }
+.ctx-item.off { color: var(--fg-3); }
+.ctx-check { width: 1.143rem; flex: none; text-align: center; color: var(--accent); }
+.ctx-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-hint { color: var(--fg-3); font-size: .9em; white-space: nowrap; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; }
+.ctx-more { color: var(--fg-3); }
+.ctx-sep { border-top: 1px solid var(--border); margin: .286rem 0; }
+
+/* key bar (keybar.js): the main keys here, or the last message */
+:root { --kb-h: calc(var(--row) * .8 + .286rem); }
+#keybar { flex: none; display: flex; align-items: center; gap: calc(var(--pad) * 1.5); height: var(--kb-h); padding: 0 calc(var(--pad) * 1.5); overflow: hidden; white-space: nowrap;
+  background: var(--bg-2); border-top: 1px solid var(--border); font-size: .857rem; color: var(--fg-3); }
+#keybar[hidden] { display: none; }
+#keybar button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+.kb-hint { flex: none; display: inline-flex; align-items: center; gap: .286rem; }
+.kb-hint .kb-key + .kb-key { margin-left: .143rem; }
+#keybar button:hover, #keybar button:hover kbd { color: var(--fg); }
+.kb-global { margin-left: auto; } .kb-global ~ .kb-global { margin-left: 0; }
+.kb-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-2); }
+.kb-msg.ok { color: var(--ok); } .kb-msg.err { color: var(--err); }
+body.has-keybar #toasts { bottom: calc(var(--kb-h) + .857rem); }

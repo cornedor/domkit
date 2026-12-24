@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>browser test</title>
+<script>localStorage.setItem('t:theme', 'nord'); localStorage.setItem('t:fs', '16');</script>
+<script src="/ui/js/boot.js" data-storage="t:"></script>
+<script>window.booted = [document.documentElement.dataset.theme, document.documentElement.style.getPropertyValue('--fs')];</script>
+<link rel="stylesheet" href="/ui/css/themes.css">
+<link rel="stylesheet" href="/ui/css/widgets.css">
+<main id="main"><button id="start">start</button></main>
+<!-- browser_test.go reads the result: "ok N", or what went wrong. -->
+<pre id="result">did not run</pre>
+<script type="module">
+  import { configure } from '/ui/js/host.js';
+  import { h, clear } from '/ui/js/dom.js';
+  import { icon, iconNames, addIcons } from '/ui/js/icons.js';
+  import { modal, pick, prompt, confirm, toast, messages } from '/ui/js/ui.js';
+  import { ctxMenu } from '/ui/js/ctxmenu.js';
+  import { keyBar } from '/ui/js/keybar.js';
+  import { theme } from '/ui/js/theme.js';
+  import { onChange, beforeChange } from '/ui/js/metrics.js';
+
+  configure({ storage: 't:' });
+  const failed = [], errors = [], root = document.documentElement;
+  let checks = 0, name = '';
+  addEventListener('error', e => errors.push(e.message));
+  addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+  const same = (got, want, what) => { checks++; got = JSON.stringify(got); want = JSON.stringify(want); if (got !== want) failed.push(`${name}: ${what}: got ${got}, want ${want}`); };
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  const $ = s => document.querySelector(s);
+  const press = (key, o = {}) => { const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }); (document.activeElement || document.body).dispatchEvent(e); return e.defaultPrevented; };
+  const type = s => { const f = document.activeElement; f.value = s; f.dispatchEvent(new Event('input', { bubbles: true })); };
+  const rows = () => [...document.querySelectorAll('.pick-row')].map(r => r.textContent);
+  const start = $('#start');
+
+  const tests = {
+    async 'a dialog takes the focus, keeps it and gives it back'() {
+      start.focus();
+      const m = modal(h('div', h('button#a', 'a'), h('input#b', { autofocus: true })), { title: 'Dialog' });
+      same(document.activeElement.id, 'b', 'autofocus before the first button');
+      press('Tab'); same(document.activeElement.id, 'a', 'tab goes round');
+      press('Tab', { shiftKey: true }); same(document.activeElement.id, 'b', 'and back');
+      const over = modal(h('button#c', 'c'), {}); press('Escape');
+      same([!!over.el.isConnected, m.el.isConnected, document.activeElement.id], [false, true, 'b'], 'esc closes the top one');
+      press('Escape'); same([m.el.isConnected, document.activeElement.id], [false, 'start'], 'closed');
+      same(press('Escape'), false, 'no keys are taken without a dialog');
+    },
+    async 'the picker filters and picks'() {
+      const seen = [];
+      let p = pick({ title: 'Fruit', items: ['apple', 'pear', 'grape'], onMove: x => seen.push(x) });
+      same(rows(), ['apple', 'pear', 'grape'], 'all');
+      press('ArrowDown'); same(seen, ['pear'], 'onMove'); type('gr'); same(rows(), ['grape'], 'filtered');
+      press('Enter'); same(await p, 'grape', 'picked');
+      p = pick({ items: Promise.resolve(['one', 'two']), multi: true }); await wait(10);
+      press(' '); press('ArrowDown'); press(' '); press('Enter'); same(await p, ['one', 'two'], 'ticked');
+      p = pick({ items: ['one'], create: q => 'new ' + q }); type('zz'); press('Enter'); same(await p, 'new zz', 'created');
+      p = pick({ items: ['one'] }); press('Escape'); same(await p, null, 'cancelled');
+    },
+    async 'prompt and confirm'() {
+      let p = prompt({ title: 'Name', value: 'old' }); type('new'); $('.modal form').requestSubmit(); same(await p, 'new', 'prompt');
+      p = prompt({ multiline: true }); type('y'); same(press('y'), false, 'letters are typed'); press('Escape'); same(await p, null, 'prompt cancelled');
+      p = confirm({ title: 'Sure?' }); press('y'); same(await p, true, 'y');
+      p = confirm({ title: 'Sure?', danger: true }); press('n'); same(await p, false, 'n');
+    },
+    async 'a toast needs no element for it'() {
+      let undone = 0;
+      const close = toast('Moved', { action: { label: 'Undo', run: () => undone++ } });
+      $('#toasts .toast button').click(); same([undone, !!$('.toast'), messages.at(-1).text], [1, false, 'Moved'], 'action');
+      toast('<b>text</b>', { kind: 'err' }); same([$('.toast.err').textContent, $('.toast b')], ['<b>text</b>', null], 'text only'); clear($('#toasts')); close();
+    },
+    async 'the context menu'() {
+      const ran = [];
+      ctxMenu([{ label: 'one', run: () => ran.push('one') }, '-', { label: 'more', sub: () => [{ label: 'deep', run: () => ran.push('deep') }] }], innerWidth - 2, innerHeight - 2);
+      const r = $('.ctx').getBoundingClientRect(); same(r.right <= innerWidth && r.bottom <= innerHeight, true, 'on the screen');
+      press('ArrowDown'); press('ArrowDown'); press('ArrowRight'); await wait(20); same(document.querySelectorAll('.ctx').length, 2, 'submenu');
+      press('Enter'); await wait(20); same([ran, $('.ctx')], [['deep'], null], 'ran and closed');
+    },
+    async 'icons'() {
+      same(iconNames().filter(n => !icon(n).firstElementChild), [], 'drawn');
+      same(icon('constructor').childElementCount, 0, 'unknown'); addIcons({ dot: '<circle cx="12" cy="12" r="4"/>' }); same(icon('dot').childElementCount, 1, 'added');
+    },
+    async 'themes'() {
+      same(window.booted, ['nord', '16px'], 'boot.js');
+      theme.start(); same([theme.current, theme.fontSize], ['nord', 16], 'start');
+      const seen = [], off = [beforeChange(() => seen.push('before')), onChange(k => seen.push(k))];
+      theme.setFontSize(0); same(seen, ['before', 'fontsize'], 'told'); off.forEach(f => f());
+      const none = theme.presets.filter(p => p.id !== 'auto' && !/^#|^rgb/.test(theme.tokens(p.id).bg)); same([none, root.dataset.theme], [[], 'nord'], 'every preset has colours');
+      localStorage.setItem('t:theme', 'gone'); same(theme.current, 'auto', 'a preset that is gone');
+      theme.setDefault({ preset: 'dracula', accent: '#ff0000' }); same([theme.current, root.dataset.theme, root.style.getPropertyValue('--accent')], ['dracula', 'dracula', '#ff0000'], 'default');
+      const store = { data: { 'theme.theme': 'light' }, sent: [], set(k, v) { this.sent.push([k, v]); } };
+      theme.attach(store); same([theme.current, store.sent], ['light', []], 'store'); theme.set('dark'); same(store.sent, [['theme.theme', 'dark']], 'sent');
+      theme.setCustom({ '--bg': '#010203', color: 'red' }); same([root.style.getPropertyValue('--bg'), root.style.color], ['#010203', ''], 'custom'); theme.setCustom({});
+    },
+    async 'the key bar'() {
+      let ran = 0, shown = true;
+      const bar = keyBar({ after: $('#main'), shown: () => shown, rows: () => [{ spec: 'ctrl+k', bar: 'search', rank: 2, run: () => ran++ }, { spec: 'e', bar: 'edit', rank: 0, run: () => {} }] });
+      same(bar.el.textContent, 'e edit⌃K search'.replace('K', 'k'), 'hints'); bar.el.lastElementChild.click(); same(ran, 1, 'pressed');
+      toast('Saved'); same([bar.el.textContent, $('.toast')], ['Saved', null], 'a message in its place');
+      bar.dispose(); same($('#keybar'), null, 'gone'); toast('Later'); same(!!$('.toast'), true, 'toasts are back');
+    },
+  };
+  const out = document.getElementById('result');
+  try {
+    for (const [n, run] of Object.entries(tests)) { name = n; await run(); await wait(0); }
+  } catch (e) { failed.push(name + ': ' + (e.stack || e)); }
+  failed.push(...errors);
+  out.textContent = failed.length ? failed.join('\n') : 'ok ' + checks;
+</script>
