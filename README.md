@@ -2,7 +2,7 @@
 
 A small web interface kit: ES modules and stylesheets, with no build step and
 no dependencies. It comes as a Go module that embeds the files; without Go,
-copy `js/`, `css/` and `third_party/`.
+copy `js/`, `css/`, `third_party/` and `LICENSE`.
 
 | Module | |
 | --- | --- |
@@ -44,7 +44,8 @@ Text is put in the page as text. Only `icon` and `addIcons` write markup, from
 their own table.
 
 A page with shortcuts of its own gives `configure` a `scope`, so a dialog
-takes the keys the page's way; see `js/host.js`. Dialogs show their texts
+takes the keys the page's way; see `js/host.js`. Without one, no key pressed in a
+dialog reaches the page. Dialogs show their texts
 through `T`, for a translation.
 
 ## Themes

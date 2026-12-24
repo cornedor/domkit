@@ -254,7 +254,8 @@
   --cat-new: #888; --cat-indeterminate: #ccc; --cat-done: #b5e8b0;
   --shadow: 0 8px 30px rgba(0,0,0,.8);
 }
-/* A pressed toggle or filter chip: the accent unless the theme says otherwise. */
+/* A pressed toggle or filter chip: the accent unless the theme says otherwise. Nothing here uses these, nor the
+   --cat-* colours of the themes, for what is new, going on and done: they are for your own styles. */
 :root { --on-bg: var(--accent-bg); --on-fg: var(--accent); --on-border: var(--accent); }
 :root[data-theme="emico"] { --on-bg: #003c6d; --on-fg: #ffffff; --on-border: #003c6d; }
 /* Density and font size: html font-size is --fs and every length is rem/em, so one number scales the UI.

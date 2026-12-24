@@ -1,6 +1,7 @@
 /* What the modules draw. The colours and sizes are the variables of themes.css. */
 :root { --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; }
 [hidden] { display: none !important; }
+:is(.btn, .input, .chip, .overlay, .toast, .ctx, #keybar), :is(.overlay, .toast, .ctx, #keybar) * { box-sizing: border-box; }
 
 /* icons (icons.js): Lucide line icons at the text's size and colour */
 .ico { width: 1em; height: 1em; flex: none; vertical-align: -.125em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -28,6 +29,7 @@ kbd { font-size: .85em; background: var(--bg-3); border: 1px solid var(--border)
 /* overlays */
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; z-index: 100; animation: fade .08s ease-out; }
 .modal { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); width: min(37.143rem, 94vw); max-height: 76vh; overflow: auto; padding: calc(var(--pad) * 1.5); }
+.modal:focus { outline: none; }
 .modal.wide { width: min(62.857rem, 94vw); } .modal-title { font-weight: 600; margin-bottom: var(--pad); }
 .modal.pick-modal { padding: 0; width: min(44.286rem, 94vw); overflow: hidden; }
 .pick-title { padding: var(--pad) calc(var(--pad) * 1.5) 0; font-weight: 600; color: var(--fg-2); font-size: .857rem; text-transform: uppercase; letter-spacing: .05em; }

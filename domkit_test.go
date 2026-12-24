@@ -2,6 +2,7 @@ package domkit
 
 import (
 	"io/fs"
+	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
@@ -14,6 +15,9 @@ import (
 func TestJS(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("no node")
+		}
 		t.Skip("node is not installed")
 	}
 	files, _ := filepath.Glob("jstest/*.test.mjs")

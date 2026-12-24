@@ -10,6 +10,8 @@
     if (a) root.style.setProperty('--accent', a);
     if (f > 0) root.style.setProperty('--fs', f + 'px');
     if (d) root.dataset.density = d;
+    var c = JSON.parse(get('custom') || '{}');
+    for (var k in c) if (/^--[\w-]+$/.test(k) && typeof c[k] === 'string') root.style.setProperty(k, c[k]);
     if (get('motion') === 'reduce') root.dataset.motion = 'reduce';
   } catch (e) { /* no storage: the default */ }
 })();

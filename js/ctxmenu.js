@@ -4,7 +4,7 @@
 //   ctxMenu(items, x, y[, {head}])  items: [{label, hint, current, run(), sub: () => items | Promise<items>}, '-' …]; head: an element above them
 //
 // A submenu's items load when it opens; `current` marks the value that is set.
-import { h } from './dom.js';
+import { h, pointerMoved } from './dom.js';
 import { icon } from './icons.js';
 import { T } from './host.js';
 
@@ -41,7 +41,7 @@ export function ctxMenu(items, x, y, { head = null } = {}) {
   function paint(lv) {
     lv.el.replaceChildren(...(lv.head ? [lv.head] : []), ...lv.items.map((it, i) => (it === '-' ? h('div.ctx-sep', { role: 'separator' })
       : h('div.ctx-item' + (i === lv.sel ? '.sel' : '') + (it.disabled ? '.off' : ''), { role: 'menuitem', 'aria-haspopup': it.sub ? 'menu' : null, dataset: { i },
-        onpointerenter: () => hover(lv, i), onclick: e => { e.stopPropagation(); activate(lv, i, false); } },
+        onpointermove: e => { if (pointerMoved(e) && (lv.sel !== i || levels[levels.length - 1] !== lv)) hover(lv, i); }, onclick: e => { e.stopPropagation(); activate(lv, i, false); } },
       h('span.ctx-check', it.current ? icon('check') : ''), h('span.ctx-label', it.label), it.hint ? h('span.ctx-hint', it.hint) : null, it.sub ? h('span.ctx-more', icon('chevron-right')) : null))));
   }
   function place(el, px, py, parent) {
@@ -111,7 +111,7 @@ export function ctxMenu(items, x, y, { head = null } = {}) {
   function onScroll(e) { if (!levels.some(l => l.el.contains(e.target))) close(); }
 
   open(items, 0, x, y, null, head);
-  window.addEventListener('keydown', onKey, true); // before lib/keys.js on document: esc closes the menu, not the panel
+  window.addEventListener('keydown', onKey, true); // before the page's own: esc closes the menu, not what is under it
   document.addEventListener('pointerdown', onDown, true);
   window.addEventListener('resize', close);
   window.addEventListener('blur', close);

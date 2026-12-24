@@ -1,7 +1,8 @@
 // Sizes the UI is laid out in. Everything in CSS is rem (html font-size = --fs), so JS that needs
-// pixels (virtual lists, roadmap geometry) asks here and re-lays-out on onChange().
+// pixels (a virtual list, a drawing) asks here and re-lays-out on onChange().
 // remPx()        the root font size in px
-// rem(n)         n CSS rem at 14px-design numbers: px14(n) = n / 14 rem in px
+// px14(n)        n px at the default font size of 14px, at the size it is now
+// cssPx(expr)    any CSS length, 'var(--pad)', in px
 // rowPx()        the list row height (--row) in px
 // beforeChange(fn)  runs before such a change, to measure what must stay in place; returns an unsubscribe
 // onChange(fn)   density, font size, font or line-height changed; returns an unsubscribe

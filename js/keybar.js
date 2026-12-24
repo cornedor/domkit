@@ -27,7 +27,7 @@ export function keyBar({ after, rows, shown = () => true, onChange }) {
   const bar = h('footer#keybar', { 'aria-label': T('Keys') });
   after.after(bar);
   const phone = matchMedia('(max-width: 700px), (hover: none) and (pointer: coarse)');
-  let msg = null, sig = null, raf = 0;
+  let msg = null, sig = null, raf = 0, gone = false;
 
   const key = k => h('kbd', host.kbd(k.spec));
   const press = run => e => { e.preventDefault(); run(); };
@@ -37,6 +37,7 @@ export function keyBar({ after, rows, shown = () => true, onChange }) {
 
   function paint() {
     raf = 0;
+    if (gone) return;
     bar.hidden = !shown() || phone.matches;
     document.body.classList.toggle('has-keybar', !bar.hidden);
     if (bar.hidden || msg) return;
@@ -74,6 +75,7 @@ export function keyBar({ after, rows, shown = () => true, onChange }) {
 
   paint();
   return { el: bar, paint: later, dispose() {
+    gone = true;
     if (typeof off === 'function') off();
     for (const ev of evs) document.removeEventListener(ev, later, true);
     size.disconnect(); phone.removeEventListener('change', later); cancelAnimationFrame(raf);

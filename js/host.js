@@ -4,9 +4,9 @@
 //   configure({
 //     T(msg, ...args) → the text in the reader's language; msg is English, %s and %d take args in order
 //     storage         → what the names in localStorage start with ('ui:')
-//     scope(name, {modal}) → the keys of a dialog while it is open, when the page has shortcuts of its own:
+//     scope(name, {modal, el}) → the keys of a dialog while it is open, when the page has shortcuts of its own:
 //                       {bind(spec | specs, fn, label, {input, hidden}), dispose()}. input: also while typing in a field;
-//                       fn gets the event. The default is keys.js's
+//                       fn gets the event; el is the element the dialog is in. The default is keys.js's
 //     kbd(spec)       → a shortcut as it is written on this platform ('⌃K')
 //     keyHint(spec)   → the element that shows it in a button, or null for none
 //   })

@@ -55,3 +55,7 @@ export function onLeave(fn) {
   document.addEventListener('visibilitychange', hidden);
   return () => { window.removeEventListener('pagehide', fn); document.removeEventListener('visibilitychange', hidden); };
 }
+// pointerMoved(e): whether the mouse itself moved, not the page under it: a list that scrolls sends such events too.
+let px = -1, py = -1;
+if (typeof addEventListener === 'function') addEventListener('pointerdown', e => { px = e.screenX; py = e.screenY; }, true);
+export function pointerMoved(e) { if (e.screenX === px && e.screenY === py) return false; px = e.screenX; py = e.screenY; return true; }

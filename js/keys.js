@@ -16,8 +16,7 @@ export function specOf(e) {
 const typing = el => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 const stack = [];
-function onKey(e) {
-  if (e.defaultPrevented || e.isComposing || !stack.length) return;
+function handle(e) {
   const spec = specOf(e), field = typing(e.target);
   for (let i = stack.length - 1; i >= 0; i--) {
     const b = stack[i].binds.get(spec);
@@ -25,11 +24,16 @@ function onKey(e) {
     if (stack[i].modal) return;
   }
 }
+const onKey = e => { if (!e.defaultPrevented && !e.isComposing && stack.length) handle(e); };
+// In a dialog: what is in it had the key first, and the page around it does not get it.
+const inside = e => { onKey(e); e.stopPropagation(); };
 
-// scope(name, {modal}) → {bind, dispose}. The newest scope is asked first; a modal one keeps those under it out.
-export function scope(name, { modal = false } = {}) {
+// scope(name, {modal, el}) → {bind, dispose}. The newest scope is asked first; a modal one keeps those under it out, and
+// keeps the keys pressed in its element, el, from the page.
+export function scope(name, { modal = false, el = null } = {}) {
   const s = { name, modal, binds: new Map() };
   if (!stack.length) document.addEventListener('keydown', onKey);
+  if (modal && el) el.addEventListener('keydown', inside);
   stack.push(s);
   return {
     bind(specs, fn, label = '', { input = false } = {}) { for (const spec of [].concat(specs)) s.binds.set(norm(spec), { fn, label, input }); },

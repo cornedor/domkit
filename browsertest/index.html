@@ -49,12 +49,27 @@
       const seen = [];
       let p = pick({ title: 'Fruit', items: ['apple', 'pear', 'grape'], onMove: x => seen.push(x) });
       same(rows(), ['apple', 'pear', 'grape'], 'all');
-      press('ArrowDown'); same(seen, ['pear'], 'onMove'); type('gr'); same(rows(), ['grape'], 'filtered');
+      press('ArrowDown'); same(seen, ['pear'], 'onMove'); type('gr'); same([rows(), seen], [['grape'], ['pear', 'grape']], 'filtered');
       press('Enter'); same(await p, 'grape', 'picked');
       p = pick({ items: Promise.resolve(['one', 'two']), multi: true }); await wait(10);
       press(' '); press('ArrowDown'); press(' '); press('Enter'); same(await p, ['one', 'two'], 'ticked');
       p = pick({ items: ['one'], create: q => 'new ' + q }); type('zz'); press('Enter'); same(await p, 'new zz', 'created');
       p = pick({ items: ['one'] }); press('Escape'); same(await p, null, 'cancelled');
+    },
+    async 'the picker creates, and knows an item made anew'() {
+      let p = pick({ items: ['one'], multi: true, enterPicks: true, create: q => 'new ' + q }); type('zz'); press('Enter'); same(await p, ['new zz'], 'enterPicks');
+      let give; p = pick({ items: new Promise(r => { give = r; }), create: q => 'new ' + q }); type('zz'); press('Enter'); give(['one']); same(await p, 'new zz', 'while loading');
+      const fresh = () => [{ id: 1, n: 'apple' }, { id: 2, n: 'pear' }];
+      p = pick({ items: fresh(), key: x => x.id, label: x => x.n, multi: true, selected: [{ id: 2, n: 'pear' }], search: async () => fresh() });
+      press('Tab'); type('a'); await wait(250); same(document.querySelectorAll('.pick-row .check').length, 2, 'searched');
+      press('Tab'); press('Enter'); same((await p).map(x => x.id), [2], 'ticked, then not');
+      p = pick({ items: ['a', 'b'], multi: true }); const row = $('.pick-row'); same(row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })), false, 'a click leaves the focus'); press('Escape'); await p;
+    },
+    async 'a dialog without a control has the focus, and the keys'() {
+      start.focus(); const got = [], on = e => got.push(e.key); window.addEventListener('keydown', on);
+      const m = modal(h('div', h('button', { disabled: true }, 'no'), h('p', 'text'))); same(document.activeElement === m.el, true, 'focus');
+      press('j'); press('Escape'); same([m.el.isConnected, got], [false, []], 'none for the page'); press('j'); same(got, ['j'], 'after it'); window.removeEventListener('keydown', on);
+      modal(h('p', 'text')); same($('.overlay').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })), false, 'a click beside it'); same(document.activeElement.id, 'start', 'focus back');
     },
     async 'prompt and confirm'() {
       let p = prompt({ title: 'Name', value: 'old' }); type('new'); $('.modal form').requestSubmit(); same(await p, 'new', 'prompt');
@@ -84,7 +99,7 @@
       theme.start(); same([theme.current, theme.fontSize], ['nord', 16], 'start');
       const seen = [], off = [beforeChange(() => seen.push('before')), onChange(k => seen.push(k))];
       theme.setFontSize(0); same(seen, ['before', 'fontsize'], 'told'); off.forEach(f => f());
-      const none = theme.presets.filter(p => p.id !== 'auto' && !/^#|^rgb/.test(theme.tokens(p.id).bg)); same([none, root.dataset.theme], [[], 'nord'], 'every preset has colours');
+      const all = new Set(theme.presets.filter(p => p.id !== 'auto').map(p => JSON.stringify(theme.tokens(p.id)))); same([all.size - theme.presets.length + 1, root.dataset.theme], [0, 'nord'], 'every preset has its own colours');
       localStorage.setItem('t:theme', 'gone'); same(theme.current, 'auto', 'a preset that is gone');
       theme.setDefault({ preset: 'dracula', accent: '#ff0000' }); same([theme.current, root.dataset.theme, root.style.getPropertyValue('--accent')], ['dracula', 'dracula', '#ff0000'], 'default');
       const store = { data: { 'theme.theme': 'light' }, sent: [], set(k, v) { this.sent.push([k, v]); } };
@@ -96,7 +111,7 @@
       const bar = keyBar({ after: $('#main'), shown: () => shown, rows: () => [{ spec: 'ctrl+k', bar: 'search', rank: 2, run: () => ran++ }, { spec: 'e', bar: 'edit', rank: 0, run: () => {} }] });
       same(bar.el.textContent, 'e edit⌃K search'.replace('K', 'k'), 'hints'); bar.el.lastElementChild.click(); same(ran, 1, 'pressed');
       toast('Saved'); same([bar.el.textContent, $('.toast')], ['Saved', null], 'a message in its place');
-      bar.dispose(); same($('#keybar'), null, 'gone'); toast('Later'); same(!!$('.toast'), true, 'toasts are back');
+      toast('Again', { ms: 20 }); bar.dispose(); await wait(40); same([$('#keybar'), document.body.className], [null, ''], 'gone'); toast('Later'); same(!!$('.toast'), true, 'toasts are back');
     },
   };
   const out = document.getElementById('result');
