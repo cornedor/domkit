@@ -16,12 +16,15 @@ export function specOf(e) {
 const typing = el => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 const stack = [];
+// The scopes there were when a key was pressed: one it opens or uncovers does not get it too.
+let pressed = null, then = [];
+if (typeof addEventListener === 'function') addEventListener('keydown', e => { pressed = e; then = stack.slice(); }, true);
 function handle(e) {
   const spec = specOf(e), field = typing(e.target);
-  for (let i = stack.length - 1; i >= 0; i--) {
-    const b = stack[i].binds.get(spec);
+  for (const s of (pressed === e ? then : stack.slice()).reverse()) {
+    const b = stack.includes(s) && s.binds.get(spec);
     if (b && (b.input || !field)) { e.preventDefault(); b.fn(e); return; }
-    if (stack[i].modal) return;
+    if (s.modal) return;
   }
 }
 const onKey = e => { if (!e.defaultPrevented && !e.isComposing && stack.length) handle(e); };

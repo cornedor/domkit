@@ -44,8 +44,8 @@ Text is put in the page as text. Only `icon` and `addIcons` write markup, from
 their own table.
 
 A page with shortcuts of its own gives `configure` a `scope`, so a dialog
-takes the keys the page's way; see `js/host.js`. Without one, no key pressed in a
-dialog reaches the page. Dialogs show their texts
+takes the keys the page's way; see `js/host.js`. Without one, the page gets no
+`keydown` while a dialog is open. Dialogs show their texts
 through `T`, for a translation.
 
 ## Themes

@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>browser test</title>
-<script>localStorage.setItem('t:theme', 'nord'); localStorage.setItem('t:fs', '16');</script>
+<script>localStorage.setItem('t:theme', 'nord'); localStorage.setItem('t:fs', '16'); localStorage.setItem('t:custom', '{"--mine":"1px"}');</script>
 <script src="/ui/js/boot.js" data-storage="t:"></script>
-<script>window.booted = [document.documentElement.dataset.theme, document.documentElement.style.getPropertyValue('--fs')];</script>
+<script>window.booted = [document.documentElement.dataset.theme, document.documentElement.style.getPropertyValue('--fs'), document.documentElement.style.getPropertyValue('--mine')];</script>
 <link rel="stylesheet" href="/ui/css/themes.css">
 <link rel="stylesheet" href="/ui/css/widgets.css">
 <main id="main"><button id="start">start</button></main>
@@ -60,10 +60,30 @@
       let p = pick({ items: ['one'], multi: true, enterPicks: true, create: q => 'new ' + q }); type('zz'); press('Enter'); same(await p, ['new zz'], 'enterPicks');
       let give; p = pick({ items: new Promise(r => { give = r; }), create: q => 'new ' + q }); type('zz'); press('Enter'); give(['one']); same(await p, 'new zz', 'while loading');
       const fresh = () => [{ id: 1, n: 'apple' }, { id: 2, n: 'pear' }];
-      p = pick({ items: fresh(), key: x => x.id, label: x => x.n, multi: true, selected: [{ id: 2, n: 'pear' }], search: async () => fresh() });
-      press('Tab'); type('a'); await wait(250); same(document.querySelectorAll('.pick-row .check').length, 2, 'searched');
+      p = pick({ items: fresh(), key: x => x.id, label: x => x.n, multi: true, selected: [{ id: 2, n: 'pear' }], search: async () => [...fresh(), { id: 3, n: 'grape' }] });
+      press('Tab'); type('a'); await wait(250); same(rows(), ['apple', 'pear', 'grape'], 'searched');
       press('Tab'); press('Enter'); same((await p).map(x => x.id), [2], 'ticked, then not');
       p = pick({ items: ['a', 'b'], multi: true }); const row = $('.pick-row'); same(row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })), false, 'a click leaves the focus'); press('Escape'); await p;
+    },
+    async 'the picker goes to an item far down, and stars'() {
+      const many = Array.from({ length: 300 }, (_, i) => 'n' + i), stars = new Set();
+      let p = pick({ items: many, current: 'n250' }); same($('.pick-row.sel').textContent, 'n250', 'current'); press('ArrowDown'); press('Enter'); same(await p, 'n251', 'next');
+      p = pick({ items: many }); for (let i = 0; i < 205; i++) press('ArrowDown'); press('Enter'); same(await p, 'n205', 'past the first rows');
+      p = pick({ items: ['a', 'b'], star: { on: x => stars.has(x), toggle: async x => { stars.add(x); } } }); press('ArrowDown'); press('s', { ctrlKey: true, metaKey: false }); await wait(10); same([[...stars], document.querySelectorAll('.pick-star.on').length], [['b'], 1], 'starred'); press('Escape'); await p;
+      p = pick({ items: many, multi: true }); const row = document.querySelectorAll('.pick-row')[50]; row.click(); same($('.pick-row.sel').textContent, 'n50', 'the cursor goes with a click'); press('Escape'); await p;
+      const seen = []; let give; p = pick({ items: new Promise(r => { give = r; }), search: async () => ['server'], onMove: x => seen.push(x) }); type('se'); await wait(250); give(['other']); await wait(10); same([rows(), seen], [['server'], ['server']], 'found before the list came'); press('Escape'); await p;
+      p = pick({ items: [], multi: true, create: q => q, search: async () => [] }); type('zz'); press('Tab'); type('zz'); await wait(250); press('Enter'); same(await p, ['zz'], 'created once');
+    },
+    async 'one key is for one dialog'() {
+      const a = modal(h('input#a')), b = modal(h('input#b', { onkeydown: e => { if (e.key === 'Escape') b.close(); } })); press('Escape'); same([b.el.isConnected, a.el.isConnected], [false, true], 'not for the one under it');
+      let p; const c = modal(h('input#c', { onkeydown: e => { if (e.key === 'Enter') p = pick({ items: ['x'] }); } })); press('Enter'); same(!!$('.pick'), true, 'the picker it opens stays'); press('Escape'); await p; c.close(); a.close();
+    },
+    async 'the focus finds a control that takes it, and comes back when lost'() {
+      const got = [], on = e => got.push(e.key); window.addEventListener('keydown', on); start.focus();
+      const m = modal(h('div', h('fieldset', { disabled: true }, h('button', 'no')), h('button', { style: 'visibility:hidden' }, 'no'), h('details', h('summary', 'more'), h('button', 'no')), h('button#yes', 'yes')));
+      same(document.activeElement.id, 'yes', 'focus'); $('#yes').disabled = true; document.activeElement.blur(); press('j'); same([got, m.el.contains(document.activeElement)], [[], true], 'taken back');
+      document.activeElement.blur(); press('Escape'); same([m.el.isConnected, got], [false, []], 'closed'); window.removeEventListener('keydown', on);
+      const r = modal(h('div', h('button#first', 'x'), h('input', { type: 'radio', name: 'g', checked: true, id: 'on' }), h('input', { type: 'radio', name: 'g' }))); $('#on').focus(); press('Tab'); same(document.activeElement.id, 'first', 'round past a radio group'); r.close();
     },
     async 'a dialog without a control has the focus, and the keys'() {
       start.focus(); const got = [], on = e => got.push(e.key); window.addEventListener('keydown', on);
@@ -87,7 +107,8 @@
       const ran = [];
       ctxMenu([{ label: 'one', run: () => ran.push('one') }, '-', { label: 'more', sub: () => [{ label: 'deep', run: () => ran.push('deep') }] }], innerWidth - 2, innerHeight - 2);
       const r = $('.ctx').getBoundingClientRect(); same(r.right <= innerWidth && r.bottom <= innerHeight, true, 'on the screen');
-      press('ArrowDown'); press('ArrowDown'); press('ArrowRight'); await wait(20); same(document.querySelectorAll('.ctx').length, 2, 'submenu');
+      const item = $('.ctx-item'), rest = { bubbles: true, screenX: 5, screenY: 5 }; item.dispatchEvent(new PointerEvent('pointermove', rest)); const under = $('.ctx-item.sel'); press('ArrowDown'); item.dispatchEvent(new PointerEvent('pointermove', rest)); same([!!under, $('.ctx-item.sel').textContent], [true, 'more'], 'a pointer at rest leaves the keys be');
+      press('ArrowRight'); await wait(20); same(document.querySelectorAll('.ctx').length, 2, 'submenu');
       press('Enter'); await wait(20); same([ran, $('.ctx')], [['deep'], null], 'ran and closed');
     },
     async 'icons'() {
@@ -95,7 +116,7 @@
       same(icon('constructor').childElementCount, 0, 'unknown'); addIcons({ dot: '<circle cx="12" cy="12" r="4"/>' }); same(icon('dot').childElementCount, 1, 'added');
     },
     async 'themes'() {
-      same(window.booted, ['nord', '16px'], 'boot.js');
+      same(window.booted, ['nord', '16px', '1px'], 'boot.js');
       theme.start(); same([theme.current, theme.fontSize], ['nord', 16], 'start');
       const seen = [], off = [beforeChange(() => seen.push('before')), onChange(k => seen.push(k))];
       theme.setFontSize(0); same(seen, ['before', 'fontsize'], 'told'); off.forEach(f => f());

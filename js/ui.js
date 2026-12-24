@@ -42,11 +42,14 @@ export function modal(content, { title, wide = false, onClose, className = '' } 
   let closed = false;
   function close(val) {
     if (closed) return; closed = true;
-    k.dispose(); back.remove();
+    k.dispose(); back.remove(); window.removeEventListener('keydown', lost, true);
     if (returnTo && returnTo.isConnected && returnTo.focus) returnTo.focus();
     if (onClose) onClose(val);
   }
-  const controls = () => [...box.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')].filter(x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length);
+  const seen = x => (x.checkVisibility ? x.checkVisibility({ visibilityProperty: true }) : x.getClientRects().length > 0);
+  // Of a group of radio buttons, tab stops at one.
+  const stop = x => x.type !== 'radio' || !x.name || x.checked || ![...box.querySelectorAll('input[type=radio]')].some(y => y.name === x.name && y.form === x.form && y.checked);
+  const controls = () => [...box.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex],[contenteditable]')].filter(x => !x.matches(':disabled') && x.tabIndex >= 0 && seen(x) && stop(x));
   // Keep Tab inside the dialog; a modal above this one leaves the trap to it.
   back.addEventListener('keydown', e => {
     if (e.key !== 'Tab' || e.defaultPrevented) return;
@@ -56,8 +59,21 @@ export function modal(content, { title, wide = false, onClose, className = '' } 
     if (e.shiftKey && (i <= 0)) { e.preventDefault(); items[items.length - 1].focus(); }
     else if (!e.shiftKey && (i < 0 || i === items.length - 1)) { e.preventDefault(); items[0].focus(); }
   });
-  const all = controls();
-  (all.find(x => x.hasAttribute('autofocus') || x.autofocus) || all.find(x => x.matches('input,textarea,select,button')) || box).focus();
+  function focusIn() {
+    const all = controls();
+    for (const x of [...all.filter(x => x.hasAttribute('autofocus') || x.autofocus), ...all.filter(x => x.matches('input,textarea,select,button')), box]) { x.focus(); if (document.activeElement === x) return; }
+  }
+  // The focus can get lost, as when the button pressed is disabled: a key then goes to the page. It is for the dialog.
+  function lost(e) {
+    if (closed || e.target !== document.body && !(back.compareDocumentPosition(e.target) & Node.DOCUMENT_POSITION_PRECEDING)) return;
+    if ([...document.querySelectorAll('.overlay')].pop() !== back) return;
+    e.stopImmediatePropagation();
+    focusIn();
+    const again = new KeyboardEvent('keydown', { key: e.key, code: e.code, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true });
+    if (!document.activeElement.dispatchEvent(again)) e.preventDefault();
+  }
+  window.addEventListener('keydown', lost, true);
+  focusIn();
   return { close, el: box, scope: k };
 }
 
@@ -85,8 +101,10 @@ export function pick(o) {
     const chosen = new Map((o.selected || []).map(it => [id(it), it])), flip = it => { if (!chosen.delete(id(it))) chosen.set(id(it), it); ticked = true; };
     if (!o.query) sel = Math.max(0, at(o.current));
     const input = h('input.pick-input', { type: 'text', value: q, placeholder: o.placeholder || T('Filter…'), autofocus: true, spellcheck: false, autocomplete: 'off' });
-    const list = h('div.pick-list', { role: 'listbox', onmousedown: e => e.preventDefault() }); // typing goes on after a click
-    let done = false;
+    const list = h('div.pick-list', { role: 'listbox' });
+    let done = false, limit = 200, answered = null; // limit: the rows drawn, more as the cursor goes on
+    const made = []; // what was created and ticked
+    const all = () => { const it = o.create && q && !shown.length ? o.create(q) : undefined; return it === undefined || chosen.has(id(it)) ? [...chosen.values()] : [...chosen.values(), it]; };
     const finish = v => { if (done) return; done = true; m.close(); resolve(v); };
     const render = () => {
       const rows = [];
@@ -99,10 +117,11 @@ export function pick(o) {
       if (top) { const i = rows.findIndex(r => r.it === top || label(r.it) === label(top)); if (i >= 0) rows.splice(i, 1); rows.unshift({ it: top, s: 0, m: { score: 0, idx: [] } }); }
       shown = rows.map(r => r.it);
       if (sel >= shown.length) sel = Math.max(0, shown.length - 1);
+      limit = Math.max(limit, sel + 100);
       clear(list);
       const frag = document.createDocumentFragment();
-      rows.slice(0, 200).forEach((r, i) => {
-        const row = h('div.pick-row' + (i === sel ? '.sel' : ''), { role: 'option', dataset: { i }, onmousemove: e => { if (pointerMoved(e) && sel !== i) { sel = i; mark(); } }, onclick: e => (o.multi && o.enterPicks && !e.target.closest('.check') ? finish([r.it]) : choose(i)) },
+      rows.slice(0, limit).forEach((r, i) => {
+        const row = h('div.pick-row' + (i === sel ? '.sel' : ''), { role: 'option', dataset: { i }, onmousemove: e => { if (pointerMoved(e) && sel !== i) { sel = i; mark(); } }, onclick: e => { sel = i; o.multi && o.enterPicks && !e.target.closest('.check') ? finish([r.it]) : choose(i); } },
           o.multi && h('span.check', icon(chosen.has(id(r.it)) ? 'square-check' : 'square')),
           o.render ? o.render(r.it, r.m) : h('span.pick-label', label(r.it)),
           o.detail && !o.render && h('span.pick-detail', o.detail(r.it)),
@@ -121,20 +140,20 @@ export function pick(o) {
     async function star(it) { if (it !== undefined) { await o.star.toggle(it); render(); } }
     function choose(i) {
       const it = shown[i];
-      if (it === undefined) { if (o.create && q) return finish(o.multi ? [...chosen.values(), o.create(q)] : o.create(q)); return; }
+      if (it === undefined) { if (o.create && q) return finish(o.multi ? all() : o.create(q)); return; }
       if (o.multi) { flip(it); render(); return; }
       finish(it);
     }
     input.addEventListener('input', () => { q = input.value; sel = 0; render(); tell(); if (o.search) remote(q); });
     let rt = 0;
-    const remote = q => { clearTimeout(rt); rt = setTimeout(async () => { try { const r = await o.search(q); if (input.value === q) { items = r; render(); } } catch (e) { /* keep list */ } }, 180); };
+    const remote = q => { clearTimeout(rt); rt = setTimeout(async () => { try { const r = await o.search(q); if (input.value === q) { answered = q; items = [...r, ...made.filter(it => chosen.has(id(it)) && !r.some(x => id(x) === id(it)))]; render(); tell(); } } catch (e) { /* keep list */ } }, 180); };
     const foot = o.multi && h('div.pick-foot.row', h('span', o.enterPicks ? T('space / tab / box ticks · click picks · enter applies') : T('space / tab / click ticks · enter applies')), h('span.spacer'), h('button.btn.primary.sm', { type: 'button', onclick: () => { ticked = true; enter(); } }, T('Apply'), host.keyHint('Enter')));
-    const m = modal(h('div.pick', o.title && h('div.pick-title', o.title), input, list, foot), { className: 'pick-modal', onClose: () => finish(null) });
-    const move = d => { if (!shown.length) return; sel = (sel + d + Math.min(shown.length, 200)) % Math.min(shown.length, 200); mark(); };
+    const m = modal(h('div.pick', { onmousedown: e => { if (!e.target.closest('input,textarea,select')) e.preventDefault(); } }, o.title && h('div.pick-title', o.title), input, list, foot), { className: 'pick-modal', onClose: () => finish(null) });
+    const move = d => { if (!shown.length) return; const n = Math.min(shown.length, limit); if (d > 0 && sel === n - 1 && n < shown.length) { sel++; render(); tell(); return; } sel = (sel + d + n) % n; mark(); };
     // Tab on typed text without a match ticks it as a new item (create) instead of finishing.
     const tick = () => {
       let it = shown[sel];
-      if (it === undefined) { if (!o.create || !q) return; it = o.create(q); if (at(it) < 0) items = [...items, it]; }
+      if (it === undefined) { if (!o.create || !q) return; it = o.create(q); if (at(it) < 0) { made.push(it); items = [...items, it]; } }
       flip(it);
       if (q) input.value = q = '';
       render(); sel = Math.max(0, shown.findIndex(x => id(x) === id(it))); mark();
@@ -142,7 +161,7 @@ export function pick(o) {
     if (o.multi) m.scope.bind('Tab', tick, '', { input: true, hidden: true });
     m.scope.bind(o.multi ? ['ArrowDown', 'ctrl+n'] : ['ArrowDown', 'ctrl+n', 'Tab'], () => move(1), '', { input: true, hidden: true });
     m.scope.bind(['ArrowUp', 'ctrl+p', 'shift+Tab'], () => move(-1), '', { input: true, hidden: true });
-    const enter = () => { if (loading) { enterLater = true; return; } if (o.multi && o.enterPicks && !ticked) { if (shown[sel] !== undefined) finish([shown[sel]]); else if (o.create && q) finish([o.create(q)]); } else if (o.multi) finish(o.create && q && !shown.length ? [...chosen.values(), o.create(q)] : [...chosen.values()]); else choose(sel); };
+    const enter = () => { if (loading) { enterLater = true; return; } if (o.multi && o.enterPicks && !ticked) { if (shown[sel] !== undefined) finish([shown[sel]]); else if (o.create && q) finish([o.create(q)]); } else if (o.multi) finish(all()); else choose(sel); };
     m.scope.bind('Enter', enter, '', { input: true, hidden: true });
     if (o.star) m.scope.bind('mod+s', () => star(shown[sel]), '', { input: true, hidden: true });
     if (o.multi) m.scope.bind('ctrl+Space', () => choose(sel), '', { input: true, hidden: true });
@@ -150,7 +169,7 @@ export function pick(o) {
     render(); told = shown[sel];
     if (q) input.setSelectionRange(q.length, q.length);
     if (o.search) remote(q);
-    if (loading) o.items.then(r => { items = r || []; if (o.current != null && !q) sel = Math.max(0, at(o.current)); }, e => { status = e && e.message ? e.message : String(e); })
+    if (loading) o.items.then(r => { if (answered === q) return; items = r || []; if (o.current != null && !q) sel = Math.max(0, at(o.current)); }, e => { status = e && e.message ? e.message : String(e); })
       .finally(() => { loading = false; if (done) return; render(); if (enterLater && (shown.length || o.create && q)) enter(); });
   });
 }
